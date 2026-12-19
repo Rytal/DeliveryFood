@@ -12,6 +12,7 @@ const STORAGE_KEY = 'gloDelivery';
 
 let login = localStorage.getItem(STORAGE_KEY);
 
+<<<<<<< HEAD
 // функція, яка відкриває/закриває вікно
 function toggleModalAuth() {
 	modalAuth.classList.toggle('is-open');
@@ -32,6 +33,13 @@ modalAuth.addEventListener('click', function (event) {
 	}
 });
 
+=======
+function toggleModalAuth() {
+	modalAuth.classList.toggle('is-open');
+	loginInput.style.border = '';
+}
+
+>>>>>>> 0a39e894eea2bba3ce17472a27e2969d68edf097
 function authorized() {
 	function logOut() {
 		login = null;
@@ -99,4 +107,8 @@ function checkAuth() {
 	}
 }
 
+<<<<<<< HEAD
 checkAuth();
+=======
+checkAuth();
+>>>>>>> 0a39e894eea2bba3ce17472a27e2969d68edf097
