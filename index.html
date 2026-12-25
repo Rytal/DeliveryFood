@@ -9,6 +9,10 @@
 	<link rel="stylesheet" href="css/normalize.css" />
 	<link rel="stylesheet" href="css/style.css" />
 	<link rel="stylesheet" href="css/hide.css" />
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.css" />
+	<link rel="stylesheet" href="css/slider.css" />
+	<script defer src="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.js"></script>
+	<script defer src="js/slider.js"></script>
 	<script defer src="js/scroll.js"></script>
 	<script defer src="js/main.js"></script>
 </head>
@@ -43,13 +47,37 @@
 
 	<main class="main">
 		<div class="container">
-			<section class="container-promo">
-				<section class="promo pizza">
-					<h1 class="promo-title">Онлайн-сервіс <br />доставки їжі додому</h1>
-					<p class="promo-text">
-						Страви з улюбленого ресторану привезе кур'єр
-					</p>
-				</section>
+			<!-- Слайдер у блоці promo (Swiper) -->
+			<section class="container-promo swiper">
+				<div class="swiper-wrapper">
+					<section class="promo pizza swiper-slide">
+						<h1 class="promo-title">Онлайн-сервіс <br />доставки їжі додому</h1>
+						<p class="promo-text">
+							Страви з улюбленого ресторану привезе кур'єр
+						</p>
+					</section>
+					<section class="promo kebab swiper-slide">
+						<h1 class="promo-title">Шашлики <br /> зі знижкою 35%</h1>
+						<p class="promo-text">
+							Замовте шашлики у будь-якому ресторані до 24 серпня та отримайте знижку за промокодом VIVAT
+						</p>
+					</section>
+					<section class="promo vegetables swiper-slide">
+						<h1 class="promo-title">Знижка 20% на всю їжу <br /> за промокодом LOVE.JS</h1>
+						<p class="promo-text">
+							Страву з ресторану привезуть разом із двома подарунковими книгами з фронтенду
+						</p>
+					</section>
+					<section class="promo sushi swiper-slide">
+						<h1 class="promo-title">Сети зі знижкою до 30% <br /> у ресторанах</h1>
+						<p class="promo-text">
+							Знижки на сети до 1 вересня за промокодом DADADA
+						</p>
+					</section>
+				</div>
+				<div class="swiper-pagination"></div>
+				<div class="swiper-button-prev"></div>
+				<div class="swiper-button-next"></div>
 			</section>
 
 			<!-- Сторінка з ресторанами: картки генеруються в js/main.js -->

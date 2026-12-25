@@ -1,0 +1,33 @@
+/* «Обгортки» для слайдера Swiper у блоці promo */
+.container-promo.swiper {
+	display: block;
+	position: relative;
+	width: 100%;
+	overflow: hidden;
+}
+
+.container-promo .swiper-wrapper {
+	align-items: stretch;
+}
+
+.container-promo .swiper-slide.promo {
+	box-sizing: border-box;
+	width: 100%;
+	height: auto;
+	flex-shrink: 0;
+}
+
+.container-promo .swiper-button-prev,
+.container-promo .swiper-button-next {
+	color: #fff;
+}
+
+.container-promo .swiper-pagination-bullet {
+	background: #fff;
+	opacity: 0.6;
+}
+
+.container-promo .swiper-pagination-bullet-active {
+	background: #1890ff;
+	opacity: 1;
+}
