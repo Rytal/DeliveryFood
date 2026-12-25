@@ -25,21 +25,20 @@ const STORAGE_KEY = 'gloDelivery';
 
 let login = localStorage.getItem(STORAGE_KEY);
 
-/* ---------- Дані ---------- */
-const restaurantsData = [
-	{ name: 'Піца плюс', time: '50 хвилин', rating: '4.5', price: 'від 200 ₴', category: 'Піца', image: 'img/pizza-plus/preview.jpg' },
-	{ name: 'Танукі', time: '60 хвилин', rating: '4.5', price: 'від 1 200 ₴', category: 'Суші, роли', image: 'img/tanuki/preview.jpg' },
-	{ name: 'FoodBand', time: '40 хвилин', rating: '4.5', price: 'від 150 ₴', category: 'Піца', image: 'img/food-band/preview.jpg' },
-	{ name: 'Ikigai', time: '55 хвилин', rating: '4.5', price: 'від 250 ₴', category: 'Піца', image: 'img/palki-skalki/preview.jpg' },
-	{ name: 'Пузата хата', time: '75 хвилин', rating: '4.5', price: 'від 300 ₴', category: 'Українські страви', image: 'img/gusi-lebedi/preview.jpg' },
-	{ name: 'PizzaBurger', time: '45 хвилин', rating: '4.5', price: 'від 700 ₴', category: 'Піца', image: 'img/pizza-burger/preview.jpg' },
-];
+/* ---------- Запит до сервера ---------- */
+// список ресторанів, отриманий із db/partners.json
+let partners = [];
 
-const goodsData = [
-	{ name: 'Піца Везувій', ingredients: 'Соус томатний, сир «Моцарелла», шинка, пепероні, перець «Халапіньо», соус «Тобаско», томати.', price: 545, image: 'img/pizza-plus/pizza-vesuvius.jpg' },
-	{ name: 'Піца Класика', ingredients: 'Соус томатний, сир «Моцарелла», сир «Пармезан», шинка, салями, гриби.', price: 510, image: 'img/pizza-plus/pizza-classic.jpg' },
-	{ name: 'Піца Дівчата', ingredients: 'Соус томатний, сир «Моцарелла», шинка, курка, перець болгарський, томати.', price: 450, image: 'img/pizza-plus/pizza-girls.jpg' },
-];
+// асинхронна функція запиту: повертає масив даних із .json файлу
+const getData = async function (url) {
+	const response = await fetch(url);
+
+	if (!response.ok) {
+		throw new Error(`Помилка за адресою ${url}, статус помилки ${response.status}`);
+	}
+
+	return await response.json();
+};
 
 /* ---------- Модальне вікно авторизації ---------- */
 function toggleModalAuth() {
@@ -129,20 +128,28 @@ function checkAuth() {
 }
 
 /* ---------- Генерація карток ---------- */
-// картка ресторану
-function createCardRestaurant({ name, time, rating, price, category, image }, index) {
+// картка ресторану (деструктуризація полів об'єкта в параметрах)
+function createCardRestaurant({
+	image,
+	kitchen,
+	name,
+	price,
+	products,
+	stars,
+	time_of_delivery: timeOfDelivery,
+}) {
 	const card = `
-		<a class="card card-restaurant" data-index="${index}">
+		<a class="card card-restaurant" data-products="${products}">
 			<img src="${image}" alt="image" class="card-image" />
 			<div class="card-text">
 				<div class="card-heading">
 					<h3 class="card-title">${name}</h3>
-					<span class="card-tag tag">${time}</span>
+					<span class="card-tag tag">${timeOfDelivery}</span>
 				</div>
 				<div class="card-info">
-					<div class="rating">${rating}</div>
-					<div class="price">${price}</div>
-					<div class="category">${category}</div>
+					<div class="rating">${stars}</div>
+					<div class="price">від ${price} ₴</div>
+					<div class="category">${kitchen}</div>
 				</div>
 			</div>
 		</a>
@@ -152,9 +159,10 @@ function createCardRestaurant({ name, time, rating, price, category, image }, in
 }
 
 // картка страви
-function createCardGood({ name, ingredients, price, image }) {
+function createCardGood({ description, id, image, name, price }) {
 	const card = document.createElement('div');
 	card.className = 'card';
+	card.id = id;
 
 	card.insertAdjacentHTML('beforeend', `
 		<img src="${image}" alt="image" class="card-image" />
@@ -163,7 +171,7 @@ function createCardGood({ name, ingredients, price, image }) {
 				<h3 class="card-title card-title-reg">${name}</h3>
 			</div>
 			<div class="card-info">
-				<div class="ingredients">${ingredients}</div>
+				<div class="ingredients">${description}</div>
 			</div>
 			<div class="card-buttons">
 				<button class="button button-primary button-add-cart">
@@ -178,9 +186,17 @@ function createCardGood({ name, ingredients, price, image }) {
 	cardsMenu.insertAdjacentElement('beforeend', card);
 }
 
+// інформація про ресторан біля заголовка меню
+function showRestaurantInfo({ name, stars, price, kitchen }) {
+	restaurantTitle.textContent = name;
+	restaurantRating.textContent = stars;
+	restaurantPrice.textContent = `від ${price} ₴`;
+	restaurantCategory.textContent = kitchen;
+}
+
 /* ---------- Навігація між сторінками ---------- */
 // делегування: один обробник на контейнер з картками ресторанів
-function openGoods(event) {
+async function openGoods(event) {
 	const restaurant = event.target.closest('.card-restaurant');
 
 	if (!restaurant) return;
@@ -191,24 +207,37 @@ function openGoods(event) {
 		return;
 	}
 
-	const data = restaurantsData[restaurant.dataset.index];
+	const products = restaurant.dataset.products;
+	const info = partners.find((item) => item.products === products);
 
-	restaurantTitle.textContent = data.name;
-	restaurantRating.textContent = data.rating;
-	restaurantPrice.textContent = data.price;
-	restaurantCategory.textContent = data.category;
+	try {
+		// запит меню саме того ресторану, на картку якого клікнули
+		const goods = await getData(`./db/${products}`);
 
-	// щоразу очищуємо меню і генеруємо картки заново
-	cardsMenu.textContent = '';
-	goodsData.forEach(createCardGood);
+		// щоразу очищуємо меню і генеруємо картки заново
+		cardsMenu.textContent = '';
+		goods.forEach(createCardGood);
 
-	containerPromo.classList.add('hide');
-	restaurants.classList.add('hide');
-	menu.classList.remove('hide');
+		if (info) showRestaurantInfo(info);
+
+		containerPromo.classList.add('hide');
+		restaurants.classList.add('hide');
+		menu.classList.remove('hide');
+	} catch (error) {
+		console.error(error);
+		alert('Не вдалося завантажити меню. Спробуйте пізніше.');
+	}
 }
 
-function init() {
-	restaurantsData.forEach(createCardRestaurant);
+async function init() {
+	checkAuth();
+
+	try {
+		partners = await getData('./db/partners.json');
+		partners.forEach(createCardRestaurant);
+	} catch (error) {
+		console.error(error);
+	}
 
 	cardsRestaurants.addEventListener('click', openGoods);
 
@@ -217,8 +246,6 @@ function init() {
 		restaurants.classList.remove('hide');
 		menu.classList.add('hide');
 	});
-
-	checkAuth();
 }
 
 init();
