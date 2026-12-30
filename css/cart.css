@@ -5,3 +5,18 @@
 		display: none;
 	}
 }
+
+.cart-order {
+	padding: 0 30px 10px;
+}
+
+.cart-phone {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.cart-message {
+	min-height: 1.2em;
+	margin: 8px 0 0;
+}

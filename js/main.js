@@ -15,6 +15,9 @@ const closeCart = modalCart.querySelector('.close');
 const modalBody = modalCart.querySelector('.modal-body');
 const modalPrice = modalCart.querySelector('.modal-pricetag');
 const buttonClearCart = modalCart.querySelector('.clear-cart');
+const buttonOrder = modalCart.querySelector('.button-order');
+const phoneInput = modalCart.querySelector('#phone');
+const cartMessage = modalCart.querySelector('.cart-message');
 
 const logo = document.querySelector('.logo');
 const containerPromo = document.querySelector('.container-promo');
@@ -33,6 +36,7 @@ const STORAGE_KEY = 'gloDelivery';
 
 let login = localStorage.getItem(STORAGE_KEY);
 
+// Кошик: масив об'єктів { id, title, cost, count }
 let cart = [];
 
 /* ---------- Запит до сервера ---------- */
@@ -90,6 +94,7 @@ function toggleModalCart() {
 
 	if (modalCart.classList.contains('is-open')) {
 		renderCart();
+		showCartMessage('');
 		disableScroll();
 	} else {
 		enableScroll();
@@ -144,6 +149,7 @@ function renderCart() {
 	modalPrice.textContent = `${totalPrice} ₴`;
 }
 
+// кнопки «+» та «-» у вікні кошика (делегування подій)
 function changeCount(event) {
 	const target = event.target;
 
@@ -154,11 +160,8 @@ function changeCount(event) {
 	if (!food) return;
 
 	if (target.classList.contains('counter-minus')) {
-		food.count--;
-
-		if (food.count <= 0) {
-			cart = cart.filter((item) => item.id !== food.id);
-		}
+		// кількість не може бути від'ємною
+		if (food.count > 0) food.count--;
 	} else {
 		food.count++;
 	}
@@ -167,6 +170,7 @@ function changeCount(event) {
 	renderCart();
 }
 
+// кнопка «Скасувати»: повністю очищуємо кошик
 function clearCart() {
 	cart.length = 0;
 	saveCart();
@@ -182,6 +186,75 @@ modalBody.addEventListener('click', changeCount);
 buttonClearCart.addEventListener('click', clearCart);
 cardsMenu.addEventListener('click', addToCart);
 
+/* ---------- Оформлення замовлення (Firebase) ---------- */
+// повідомлення під полем телефону (textContent — безпечно щодо XSS)
+function showCartMessage(text, isError = false) {
+	cartMessage.textContent = text;
+	cartMessage.style.color = isError ? 'red' : 'green';
+}
+
+// приводить номер до формату +380XXXXXXXXX або повертає null, якщо номер некоректний
+function normalizePhone(value) {
+	const digits = value.replace(/\D/g, '');
+
+	if (digits.length === 12 && digits.startsWith('380')) return `+${digits}`;
+	if (digits.length === 10 && digits.startsWith('0')) return `+38${digits}`;
+
+	return null;
+}
+
+async function sendOrder() {
+	const items = cart
+		.filter((item) => item.count > 0)
+		.map(({ id, title, cost, count }) => ({ id, title, cost, count }));
+
+	if (!items.length) {
+		showCartMessage('Кошик порожній', true);
+		return;
+	}
+
+	const phone = normalizePhone(phoneInput.value);
+
+	if (!phone) {
+		phoneInput.style.border = '2px solid red';
+		phoneInput.focus();
+		showCartMessage('Введіть коректний номер, наприклад +380501234567', true);
+		return;
+	}
+
+	if (typeof window.saveOrder !== 'function') {
+		showCartMessage('Немає зв\'язку з базою даних', true);
+		return;
+	}
+
+	const total = items.reduce((sum, item) => sum + item.cost * item.count, 0);
+
+	buttonOrder.disabled = true;
+
+	try {
+		await window.saveOrder({ login, phone, items, total });
+
+		cart.length = 0;
+		saveCart();
+		renderCart();
+		phoneInput.value = '';
+		showCartMessage('Дякуємо! Замовлення прийнято, ми вам зателефонуємо.');
+	} catch (error) {
+		console.error(error);
+		showCartMessage('Не вдалося відправити замовлення. Спробуйте пізніше.', true);
+	} finally {
+		buttonOrder.disabled = false;
+	}
+}
+
+buttonOrder.addEventListener('click', sendOrder);
+phoneInput.addEventListener('keydown', function (event) {
+	if (event.key === 'Enter') sendOrder();
+});
+phoneInput.addEventListener('input', function () {
+	phoneInput.style.border = '';
+});
+
 /* ---------- Авторизація ---------- */
 function authorized() {
 	function logOut() {
@@ -194,6 +267,7 @@ function authorized() {
 		buttonOut.style.display = '';
 		buttonCart.style.display = '';
 
+		// у пам'яті кошик очищуємо, у localStorage він залишається
 		cart = [];
 		if (modalCart.classList.contains('is-open')) toggleModalCart();
 
@@ -363,6 +437,7 @@ async function openGoods(event) {
 /* ---------- Пошук страв ---------- */
 let searchTimer = null;
 
+// на 1.5 секунди підсвічує поле пошуку червоним і очищує його
 function showSearchError() {
 	inputSearch.value = '';
 	inputSearch.style.border = '2px solid red';
@@ -373,6 +448,7 @@ function showSearchError() {
 	}, 1500);
 }
 
+// шукає страви за назвою в меню всіх ресторанів
 async function searchGoods(text) {
 	try {
 		const lists = await Promise.all(
@@ -387,6 +463,7 @@ async function searchGoods(text) {
 		goods.forEach(createCardGood);
 
 		if (!goods.length) {
+			// textContent (а не innerHTML) — захист від XSS: введений текст не стає розміткою
 			const empty = document.createElement('p');
 			empty.textContent = `Нічого не знайдено за запитом «${inputSearch.value.trim()}»`;
 			cardsMenu.insertAdjacentElement('beforeend', empty);
@@ -409,8 +486,10 @@ async function searchGoods(text) {
 inputSearch.addEventListener('keydown', function (event) {
 	if (event.key !== 'Enter') return;
 
+	// toLowerCase() — пошук не залежить від регістру
 	const value = inputSearch.value.trim().toLowerCase();
 
+	// порожній рядок або самі пробіли
 	if (!value) {
 		showSearchError();
 		return;
