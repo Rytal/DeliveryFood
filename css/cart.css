@@ -1,0 +1,7 @@
+@media (max-width: 768px) {
+	.button-auth .button-text,
+	.button-cart .button-text,
+	.button-out .button-text {
+		display: none;
+	}
+}
