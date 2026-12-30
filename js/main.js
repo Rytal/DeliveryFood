@@ -9,6 +9,13 @@ const logInForm = document.querySelector('#logInForm');
 const loginInput = document.querySelector('#login');
 const userName = document.querySelector('.user-name');
 
+const buttonCart = document.querySelector('#cart-button');
+const modalCart = document.querySelector('.modal-cart');
+const closeCart = modalCart.querySelector('.close');
+const modalBody = modalCart.querySelector('.modal-body');
+const modalPrice = modalCart.querySelector('.modal-pricetag');
+const buttonClearCart = modalCart.querySelector('.clear-cart');
+
 const logo = document.querySelector('.logo');
 const containerPromo = document.querySelector('.container-promo');
 const restaurants = document.querySelector('.restaurants');
@@ -25,6 +32,8 @@ const restaurantCategory = document.querySelector('.restaurant-category');
 const STORAGE_KEY = 'gloDelivery';
 
 let login = localStorage.getItem(STORAGE_KEY);
+
+let cart = [];
 
 /* ---------- Запит до сервера ---------- */
 // список ресторанів, отриманий із db/partners.json
@@ -60,6 +69,119 @@ modalAuth.addEventListener('click', function (event) {
 	}
 });
 
+/* ---------- Кошик ---------- */
+// ключ localStorage залежить від користувача
+const cartKey = () => `${STORAGE_KEY}-cart-${login}`;
+
+function saveCart() {
+	if (login) localStorage.setItem(cartKey(), JSON.stringify(cart));
+}
+
+function loadCart() {
+	try {
+		cart = JSON.parse(localStorage.getItem(cartKey())) || [];
+	} catch (error) {
+		cart = [];
+	}
+}
+
+function toggleModalCart() {
+	modalCart.classList.toggle('is-open');
+
+	if (modalCart.classList.contains('is-open')) {
+		renderCart();
+		disableScroll();
+	} else {
+		enableScroll();
+	}
+}
+
+// товар додається в кошик (або збільшується кількість)
+function addToCart(event) {
+	const addButton = event.target.closest('.button-add-cart');
+
+	if (!addButton) return;
+
+	const card = addButton.closest('.card');
+	const title = card.querySelector('.card-title').textContent;
+	// card-price містить текст "545 ₴" — parseFloat бере лише число
+	const cost = parseFloat(card.querySelector('.card-price').textContent);
+	const id = card.id;
+
+	const food = cart.find((item) => item.id === id);
+
+	if (food) {
+		food.count += 1;
+	} else {
+		cart.push({ id, title, cost, count: 1 });
+	}
+
+	saveCart();
+}
+
+// виведення товарів у вікні «Кошик» і загальної суми
+function renderCart() {
+	modalBody.textContent = '';
+
+	cart.forEach(function ({ id, title, cost, count }) {
+		const itemCart = `
+			<div class="food-row">
+				<span class="food-name">${title}</span>
+				<strong class="food-price">${cost} ₴</strong>
+				<div class="food-counter">
+					<button class="counter-button counter-minus" data-id="${id}">-</button>
+					<span class="counter">${count}</span>
+					<button class="counter-button counter-plus" data-id="${id}">+</button>
+				</div>
+			</div>
+		`;
+
+		modalBody.insertAdjacentHTML('beforeend', itemCart);
+	});
+
+	const totalPrice = cart.reduce((result, item) => result + item.cost * item.count, 0);
+
+	modalPrice.textContent = `${totalPrice} ₴`;
+}
+
+function changeCount(event) {
+	const target = event.target;
+
+	if (!target.classList.contains('counter-button')) return;
+
+	const food = cart.find((item) => item.id === target.dataset.id);
+
+	if (!food) return;
+
+	if (target.classList.contains('counter-minus')) {
+		food.count--;
+
+		if (food.count <= 0) {
+			cart = cart.filter((item) => item.id !== food.id);
+		}
+	} else {
+		food.count++;
+	}
+
+	saveCart();
+	renderCart();
+}
+
+function clearCart() {
+	cart.length = 0;
+	saveCart();
+	renderCart();
+}
+
+buttonCart.addEventListener('click', toggleModalCart);
+closeCart.addEventListener('click', toggleModalCart);
+modalCart.addEventListener('click', function (event) {
+	if (event.target.classList.contains('is-open')) toggleModalCart();
+});
+modalBody.addEventListener('click', changeCount);
+buttonClearCart.addEventListener('click', clearCart);
+cardsMenu.addEventListener('click', addToCart);
+
 /* ---------- Авторизація ---------- */
 function authorized() {
 	function logOut() {
@@ -70,6 +192,10 @@ function authorized() {
 		userName.style.display = '';
 		userName.textContent = '';
 		buttonOut.style.display = '';
+		buttonCart.style.display = '';
+
+		cart = [];
+		if (modalCart.classList.contains('is-open')) toggleModalCart();
 
 		buttonOut.removeEventListener('click', logOut);
 		logInForm.reset();
@@ -80,6 +206,9 @@ function authorized() {
 	userName.style.display = 'inline';
 	buttonAuth.style.display = 'none';
 	buttonOut.style.display = 'flex';
+	buttonCart.style.display = 'flex';
+
+	loadCart();
 
 	buttonOut.addEventListener('click', logOut);
 }
@@ -109,6 +238,7 @@ function notAuthorized() {
 
 	buttonAuth.style.display = '';
 	buttonOut.style.display = 'none';
+	buttonCart.style.display = 'none';
 	userName.style.display = '';
 
 	buttonAuth.addEventListener('click', toggleModalAuth);
@@ -179,7 +309,7 @@ function createCardGood({ description, id, image, name, price }) {
 					<span class="button-card-text">У кошик</span>
 					<span class="button-cart-svg"></span>
 				</button>
-				<strong class="card-price-bold">${price} ₴</strong>
+				<strong class="card-price card-price-bold">${price} ₴</strong>
 			</div>
 		</div>
 	`);
@@ -279,10 +409,8 @@ async function searchGoods(text) {
 inputSearch.addEventListener('keydown', function (event) {
 	if (event.key !== 'Enter') return;
 
-	// toLowerCase() — пошук не залежить від регістру
 	const value = inputSearch.value.trim().toLowerCase();
 
-	// порожній рядок або самі пробіли
 	if (!value) {
 		showSearchError();
 		return;
