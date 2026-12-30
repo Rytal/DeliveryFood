@@ -15,6 +15,7 @@ const restaurants = document.querySelector('.restaurants');
 const menu = document.querySelector('.menu');
 const cardsRestaurants = document.querySelector('.cards-restaurants');
 const cardsMenu = document.querySelector('.cards-menu');
+const inputSearch = document.querySelector('.input-search');
 
 const restaurantTitle = document.querySelector('.restaurant-title');
 const restaurantRating = document.querySelector('.restaurant-rating');
@@ -229,6 +230,68 @@ async function openGoods(event) {
 	}
 }
 
+/* ---------- Пошук страв ---------- */
+let searchTimer = null;
+
+function showSearchError() {
+	inputSearch.value = '';
+	inputSearch.style.border = '2px solid red';
+
+	clearTimeout(searchTimer);
+	searchTimer = setTimeout(() => {
+		inputSearch.style.border = '';
+	}, 1500);
+}
+
+async function searchGoods(text) {
+	try {
+		const lists = await Promise.all(
+			partners.map((partner) => getData(`./db/${partner.products}`))
+		);
+
+		const goods = lists
+			.flat()
+			.filter((item) => item.name.toLowerCase().includes(text));
+
+		cardsMenu.textContent = '';
+		goods.forEach(createCardGood);
+
+		if (!goods.length) {
+			const empty = document.createElement('p');
+			empty.textContent = `Нічого не знайдено за запитом «${inputSearch.value.trim()}»`;
+			cardsMenu.insertAdjacentElement('beforeend', empty);
+		}
+
+		restaurantTitle.textContent = 'Результати пошуку';
+		restaurantRating.textContent = '';
+		restaurantPrice.textContent = '';
+		restaurantCategory.textContent = '';
+
+		containerPromo.classList.add('hide');
+		restaurants.classList.add('hide');
+		menu.classList.remove('hide');
+	} catch (error) {
+		console.error(error);
+		alert('Не вдалося виконати пошук. Спробуйте пізніше.');
+	}
+}
+
+inputSearch.addEventListener('keydown', function (event) {
+	if (event.key !== 'Enter') return;
+
+	// toLowerCase() — пошук не залежить від регістру
+	const value = inputSearch.value.trim().toLowerCase();
+
+	// порожній рядок або самі пробіли
+	if (!value) {
+		showSearchError();
+		return;
+	}
+
+	inputSearch.style.border = '';
+	searchGoods(value);
+});
+
 async function init() {
 	checkAuth();
 
@@ -245,6 +308,7 @@ async function init() {
 		containerPromo.classList.remove('hide');
 		restaurants.classList.remove('hide');
 		menu.classList.add('hide');
+		inputSearch.value = '';
 	});
 }
 
